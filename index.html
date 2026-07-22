@@ -167,34 +167,142 @@ a{text-decoration:none;color:inherit}
   100%{transform:scaleY(0);opacity:0;transform-origin:bottom}
 }
 
-/* ── WORDS ───────────────────────────────────── */
-.words{background:var(--p);padding:0}
-.word-moment{
-  min-height:100svh;
-  display:flex;align-items:center;justify-content:center;
-  padding:var(--g);
-  position:relative;overflow:hidden;
+/* ── WORDS (scroll-pinned) ───────────────────── */
+.words-outer{
+  position:relative;
+  height:300vh;          /* 3 chapters × 100vh scroll travel */
+  background:var(--p);
 }
-.word-moment:first-child{border-top:1px solid rgba(246,242,235,.06)}
-.the-word{
+.words-sticky{
+  position:sticky;
+  top:0;height:100svh;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+
+/* progress pills */
+.words-progress{
+  position:absolute;
+  right:clamp(18px,3vw,48px);
+  top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:10px;
+  z-index:10;
+}
+.wp-pip{
+  width:2px;height:28px;
+  background:rgba(246,242,235,.15);
+  border-radius:2px;
+  overflow:hidden;
+  position:relative;
+}
+.wp-pip::after{
+  content:'';
+  position:absolute;inset:0;
+  background:var(--s);
+  transform:scaleY(0);
+  transform-origin:top;
+  transition:transform .5s cubic-bezier(.16,1,.3,1);
+}
+.wp-pip.done::after{transform:scaleY(1)}
+.wp-pip.active::after{
+  transform:scaleY(var(--pip-fill,0));
+  transition:none;
+}
+
+/* chapter number */
+.words-chapter{
+  position:absolute;
+  bottom:clamp(28px,4vw,56px);left:var(--g);
+  display:flex;align-items:center;gap:16px;
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:rgba(246,242,235,.25);
+  z-index:10;
+}
+.words-chapter .ch-num{
+  font-family:'Fraunces',serif;font-weight:200;font-style:italic;
+  font-size:clamp(28px,3vw,42px);
+  color:rgba(196,160,122,.18);
+  letter-spacing:-.02em;
+  transition:color .6s ease;
+  line-height:1;
+}
+.words-chapter .ch-num.lit{color:rgba(196,160,122,.6)}
+
+/* word display */
+.word-display{
+  position:absolute;
+  inset:0;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.word-chars{
   font-family:'Fraunces',serif;
   font-weight:200;
-  font-size:clamp(72px,14vw,200px);
+  font-size:clamp(68px,13.5vw,196px);
   line-height:.95;
   letter-spacing:-.03em;
   color:var(--c);
-  opacity:0;
-  transform:translateY(40px);
-  transition:opacity 1.4s cubic-bezier(.16,1,.3,1),transform 1.4s cubic-bezier(.16,1,.3,1);
   text-align:center;
+  display:flex;flex-wrap:wrap;justify-content:center;
+  gap:0;
+  position:relative;
 }
-.the-word.em{font-style:italic;color:var(--s2)}
-.the-word.visible{opacity:1;transform:translateY(0)}
-.word-index{
-  position:absolute;bottom:var(--g);right:var(--g);
-  font-size:11px;letter-spacing:.1em;
-  color:rgba(246,242,235,.2);
+.word-chars.italic-word{font-style:italic;color:var(--s2)}
+
+/* individual character spans */
+.ch{
+  display:inline-block;
+  opacity:0;
+  transform:translateY(60px) rotate(var(--rot,0deg));
+  transition:
+    opacity   .65s cubic-bezier(.16,1,.3,1),
+    transform .65s cubic-bezier(.16,1,.3,1),
+    filter    .65s ease;
+  filter:blur(8px);
+  will-change:transform,opacity,filter;
 }
+.ch.in{
+  opacity:1;
+  transform:translateY(0) rotate(0deg);
+  filter:blur(0);
+}
+/* exit: each char scales up and fades */
+.ch.out{
+  opacity:0;
+  transform:translateY(-20px) scale(1.4);
+  filter:blur(16px);
+  transition:
+    opacity   .5s cubic-bezier(.4,0,1,1),
+    transform .5s cubic-bezier(.4,0,1,1),
+    filter    .5s ease;
+}
+
+/* background number ghost */
+.word-ghost{
+  position:absolute;
+  font-family:'Fraunces',serif;font-weight:200;font-style:italic;
+  font-size:clamp(240px,46vw,680px);
+  line-height:1;letter-spacing:-.05em;
+  color:rgba(246,242,235,.028);
+  user-select:none;pointer-events:none;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  transition:opacity .8s ease;
+  white-space:nowrap;
+}
+
+/* horizontal rule that reveals */
+.word-rule{
+  position:absolute;
+  bottom:clamp(60px,8vw,100px);
+  left:var(--g);right:var(--g);
+  height:1px;
+  background:rgba(246,242,235,.07);
+  transform:scaleX(0);
+  transform-origin:left;
+  transition:transform .8s cubic-bezier(.16,1,.3,1);
+}
+.word-rule.reveal{transform:scaleX(1)}
 
 /* ── BRAND TRUTH ─────────────────────────────── */
 .truth{
@@ -555,21 +663,43 @@ footer{
   </div>
 </section>
 
-<!-- THREE WORDS -->
-<section class="words">
-  <div class="word-moment">
-    <p class="the-word">Clean.</p>
-    <span class="word-index">01</span>
+<!-- THREE WORDS (scroll-pinned) -->
+<div class="words-outer" id="wordsOuter">
+  <div class="words-sticky" id="wordsSticky">
+
+    <!-- ghost bg numeral -->
+    <div class="word-ghost" id="wordGhost">1</div>
+
+    <!-- word A: Clean -->
+    <div class="word-display" id="wdA">
+      <div class="word-chars" id="wcA"></div>
+    </div>
+    <!-- word B: Considered -->
+    <div class="word-display" id="wdB">
+      <div class="word-chars" id="wcB"></div>
+    </div>
+    <!-- word C: Yours -->
+    <div class="word-display" id="wdC">
+      <div class="word-chars italic-word" id="wcC"></div>
+    </div>
+
+    <!-- progress pips -->
+    <div class="words-progress">
+      <div class="wp-pip" id="pip0"></div>
+      <div class="wp-pip" id="pip1"></div>
+      <div class="wp-pip" id="pip2"></div>
+    </div>
+
+    <!-- chapter counter -->
+    <div class="words-chapter">
+      <span class="ch-num" id="chNum">01</span>
+      <span id="chLabel">Clean</span>
+    </div>
+
+    <!-- bottom rule -->
+    <div class="word-rule" id="wordRule"></div>
   </div>
-  <div class="word-moment">
-    <p class="the-word">Considered.</p>
-    <span class="word-index">02</span>
-  </div>
-  <div class="word-moment">
-    <p class="the-word em">Yours.</p>
-    <span class="word-index">03</span>
-  </div>
-</section>
+</div>
 
 <!-- BRAND TRUTH -->
 <div class="truth">
@@ -718,7 +848,109 @@ footer{
     });
   }, { threshold: 0.2 });
 
-  document.querySelectorAll('.the-word, .truth-line, .truth-attr, #taglineText, .r').forEach(el => io.observe(el));
+  document.querySelectorAll('.truth-line, .truth-attr, #taglineText, .r').forEach(el => io.observe(el));
+
+  // ── Words scroll-pinned ─────────────────────────────────────────
+  const WORDS = [
+    { text: 'Clean.',      ghost: '01', label: 'Clean',      el: 'wcA', disp: 'wdA' },
+    { text: 'Considered.', ghost: '02', label: 'Considered', el: 'wcB', disp: 'wdB' },
+    { text: 'Yours.',      ghost: '03', label: 'Yours',      el: 'wcC', disp: 'wdC' },
+  ];
+
+  // build character spans
+  WORDS.forEach((w, wi) => {
+    const container = document.getElementById(w.el);
+    w.text.split('').forEach((ch, ci) => {
+      const span = document.createElement('span');
+      span.className = 'ch';
+      span.textContent = ch === ' ' ? ' ' : ch;
+      // slight random rotation for each char entry
+      const rot = (Math.random() - 0.5) * 6;
+      span.style.setProperty('--rot', rot + 'deg');
+      span.style.transitionDelay = (ci * 0.045) + 's';
+      container.appendChild(span);
+      // cache spans
+      if (!w.spans) w.spans = [];
+      w.spans.push(span);
+    });
+  });
+
+  const outer   = document.getElementById('wordsOuter');
+  const ghost   = document.getElementById('wordGhost');
+  const chNum   = document.getElementById('chNum');
+  const chLabel = document.getElementById('chLabel');
+  const pips    = [0,1,2].map(i => document.getElementById('pip'+i));
+  const rule    = document.getElementById('wordRule');
+  const nums    = ['01','02','03'];
+  const labels  = ['Clean','Considered','Yours'];
+
+  let activeWord = -1;
+
+  function setWord(idx, progress) {
+    if (idx === activeWord) return;
+    const prev = activeWord;
+    activeWord = idx;
+
+    // exit previous
+    if (prev >= 0) {
+      WORDS[prev].spans.forEach((s, si) => {
+        s.style.transitionDelay = (si * 0.025) + 's';
+        s.classList.remove('in');
+        s.classList.add('out');
+      });
+      setTimeout(() => {
+        WORDS[prev].spans.forEach(s => s.classList.remove('out'));
+      }, 600);
+    }
+
+    // enter new
+    if (idx >= 0) {
+      WORDS[idx].spans.forEach((s, si) => {
+        s.style.transitionDelay = (si * 0.055) + 's';
+        s.classList.remove('out');
+        requestAnimationFrame(() => s.classList.add('in'));
+      });
+
+      // ghost
+      ghost.style.opacity = '1';
+      ghost.textContent = WORDS[idx].ghost;
+
+      // chapter label
+      chNum.textContent  = nums[idx];
+      chLabel.textContent = labels[idx];
+      chNum.classList.add('lit');
+      setTimeout(() => chNum.classList.remove('lit'), 700);
+
+      // rule
+      rule.classList.add('reveal');
+    }
+
+    // pips
+    pips.forEach((p, pi) => {
+      p.classList.toggle('done', pi < idx);
+      p.classList.toggle('active', pi === idx);
+    });
+  }
+
+  function onWordsScroll() {
+    const rect = outer.getBoundingClientRect();
+    const total = outer.offsetHeight - window.innerHeight;
+    const scrolled = -rect.top;
+    if (scrolled < 0 || scrolled > total) { setWord(-1, 0); return; }
+
+    const progress = scrolled / total; // 0 → 1
+    const chapter  = Math.min(2, Math.floor(progress * 3));
+    const within   = (progress * 3) - chapter; // 0→1 within chapter
+
+    setWord(chapter, within);
+
+    // update active pip fill
+    const pip = pips[chapter];
+    pip.style.setProperty('--pip-fill', within);
+  }
+
+  window.addEventListener('scroll', onWordsScroll, { passive: true });
+  onWordsScroll();
 
   // ── Signup
   document.getElementById('notifyBtn').addEventListener('click', () => {
